@@ -10,10 +10,11 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['tests/int/**/*.int.spec.ts'],
+    include: ['tests/int/**/*.int.spec.{ts,tsx}'],
     setupFiles: ['./vitest.setup.ts'],
     hookTimeout: 300_000,
     testTimeout: 60_000,
     fileParallelism: false,
+    globals: true,
   },
 })

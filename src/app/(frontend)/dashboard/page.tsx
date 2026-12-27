@@ -6,6 +6,8 @@ import Link from 'next/link'
 import Image from 'next/image'
 import ArtistPlaceholder from '@/components/ArtistPlaceholder'
 import { prepareImageForUpload } from '@/lib/image-upload-helper'
+import { DashboardProvider, useDashboard } from './DashboardContext'
+import type { UserData, ArtistData, BookingItem, LeadItem, ServiceMap } from './types'
 
 const BarChart = lazy(() => import('recharts').then((m) => ({ default: m.BarChart })))
 const Bar = lazy(() => import('recharts').then((m) => ({ default: m.Bar })))
@@ -105,87 +107,87 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
   )
 }
 
-interface UserData {
-  id: number
-  name: string
-  email: string
-  role: string
-}
-
-interface ArtistData {
-  id: number
-  slug: string
-  displayName: string
-  phone: string
-  whatsappNumber: string
-  email: string
-  bio: string
-  city: string
-  area: string
-  yearsOfExperience: number
-  priceType?: string
-  startingPrice: number
-  verified: boolean
-  rating: number
-  reviewCount: number
-  styles: Array<{ style: string }>
-  portfolioImages: Array<{ image: any; caption: string }>
-  profilePhoto: any
-  unavailableDates?: Array<{ date: string; reason?: string }>
-  services?: Array<{ slug: string; title: string }>
-  maxPortfolioItems?: number
-}
-
-interface BookingItem {
-  id: number
-  name: string
-  phone: string
-  email?: string
-  eventType: string
-  eventDate: string
-  location: string
-  guestCount?: number
-  designStyle?: string
-  message?: string
-  status: string
-  declineReason?: string
-  createdAt: string
-  quote?: any
-  assignedArtists?: any[]
-}
-
-interface LeadItem {
-  id: number
-  customerName: string
-  customerPhone?: string
-  eventType: string
-  eventDate: string
-  eventLocation: string
-  guestCount?: number
-  budgetRange?: string
-  designStyle?: string
-  additionalNotes?: string
-  referenceImages?: Array<{ image: any }>
-  status: string
-  createdAt: string
-  myQuote?: {
-    id: number
-    amount: number
-    priceType: string
-    status: string
-    createdAt: string
-  } | null
-}
-
 export default function DashboardPage() {
   const router = useRouter()
+  const [user, setUser] = useState<UserData | null>(null)
+  const [artist, setArtist] = useState<ArtistData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [serviceMap, setServiceMap] = useState<ServiceMap>({})
+
+  // Load user + artist profile
+  useEffect(() => {
+    async function load() {
+      try {
+        const res = await fetch('/api/auth/me', { credentials: 'include' })
+        if (!res.ok) {
+          router.push('/login')
+          return
+        }
+        const data = await res.json()
+        if (!data.user) {
+          router.push('/login')
+          return
+        }
+        setUser(data.user)
+
+        if (data.user.role !== 'artist') {
+          router.push('/')
+          return
+        }
+
+        // Fetch services to build slug->ID map
+        const svcRes = await fetch('/api/services?limit=100', { credentials: 'include' })
+        const svcData = await svcRes.json()
+        const map: ServiceMap = {}
+        for (const svc of svcData.docs || []) {
+          map[svc.slug] = svc.id
+        }
+        setServiceMap(map)
+
+        // Fetch full artist profile
+        const profileRes = await fetch('/api/dashboard/profile', { credentials: 'include' })
+        const profileData = await profileRes.json()
+        const a = profileData.artist
+        if (a) {
+          setArtist(a)
+        }
+      } catch {
+        router.push('/login')
+      } finally {
+        setLoading(false)
+      }
+    }
+    load()
+  }, [router])
+
+  if (loading) {
+    return (
+      <section className={SECTION}>
+        <div className={CONTAINER}>
+          <div className="flex items-center justify-center py-20!">
+            <div className="animate-spin h-8! w-8! rounded-full border-2 border-brand border-t-transparent" />
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  if (!user) return null
+
+  return (
+    <DashboardProvider initialUser={user} initialArtist={artist} initialServiceMap={serviceMap}>
+      <DashboardContent />
+    </DashboardProvider>
+  )
+}
+
+function DashboardContent() {
+  const router = useRouter()
+  const { user, artist, setArtist, serviceMap } = useDashboard()
   const [activeTab, setActiveTab] = useState<
     'profile' | 'leads' | 'bookings' | 'availability' | 'analytics'
   >('profile')
 
-  const [user, setUser] = useState<UserData | null>(null)
-  const [artist, setArtist] = useState<ArtistData | null>(null)
-  const [loading, setLoading] = useState(true)
   const [profileChecklistOpen, setProfileChecklistOpen] = useState(false)
 
   // Profile Form state
@@ -197,18 +199,31 @@ export default function DashboardPage() {
   const portfolioInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
 
-  const [form, setForm] = useState({
-    displayName: '',
-    phone: '',
-    whatsappNumber: '',
-    bio: '',
-    city: 'Ahmedabad',
-    area: '',
-    yearsOfExperience: '',
-    priceType: 'package',
-    startingPrice: '',
-    styles: [] as string[],
-    services: [] as string[],
+  const [form, setForm] = useState(() => {
+    const idToSlug: Record<number, string> = {}
+    for (const [slug, id] of Object.entries(serviceMap)) {
+      idToSlug[id] = slug
+    }
+    const serviceSlugs = (artist?.services || [])
+      .map((s: any) => {
+        if (typeof s === 'object' && s?.slug) return s.slug
+        if (typeof s === 'number' || typeof s === 'string') return idToSlug[Number(s)]
+        return null
+      })
+      .filter(Boolean) as string[]
+    return {
+      displayName: artist?.displayName || '',
+      phone: artist?.phone || '',
+      whatsappNumber: artist?.whatsappNumber || '',
+      bio: artist?.bio || '',
+      city: artist?.city || 'Ahmedabad',
+      area: artist?.area || '',
+      yearsOfExperience: artist?.yearsOfExperience?.toString() || '',
+      priceType: artist?.priceType || 'package',
+      startingPrice: artist?.startingPrice?.toString() || '',
+      styles: artist?.styles?.map((s: any) => s.style) || [],
+      services: serviceSlugs,
+    }
   })
 
   // Bookings state
@@ -250,75 +265,6 @@ export default function DashboardPage() {
   // Analytics state
   const [analytics, setAnalytics] = useState<any>(null)
   const [loadingAnalytics, setLoadingAnalytics] = useState(false)
-  const [serviceMap, setServiceMap] = useState<Record<string, number>>({})
-
-  // Load user + artist profile
-  useEffect(() => {
-    async function load() {
-      try {
-        const res = await fetch('/api/auth/me', { credentials: 'include' })
-        if (!res.ok) {
-          router.push('/login')
-          return
-        }
-        const data = await res.json()
-        if (!data.user) {
-          router.push('/login')
-          return
-        }
-        setUser(data.user)
-
-        if (data.user.role !== 'artist') {
-          router.push('/')
-          return
-        }
-
-        // Fetch services to build slug->ID map
-        const svcRes = await fetch('/api/services?limit=100', { credentials: 'include' })
-        const svcData = await svcRes.json()
-        const map: Record<string, number> = {}
-        const idToSlug: Record<number, string> = {}
-        for (const svc of svcData.docs || []) {
-          map[svc.slug] = svc.id
-          idToSlug[svc.id] = svc.slug
-        }
-        setServiceMap(map)
-
-        // Fetch full artist profile
-        const profileRes = await fetch('/api/dashboard/profile', { credentials: 'include' })
-        const profileData = await profileRes.json()
-        const a = profileData.artist
-        if (a) {
-          setArtist(a)
-          const serviceSlugs = (a.services || [])
-            .map((s: any) => {
-              if (typeof s === 'object' && s?.slug) return s.slug
-              if (typeof s === 'number' || typeof s === 'string') return idToSlug[Number(s)]
-              return null
-            })
-            .filter(Boolean)
-          setForm({
-            displayName: a.displayName || '',
-            phone: a.phone || '',
-            whatsappNumber: a.whatsappNumber || '',
-            bio: a.bio || '',
-            city: a.city || 'Ahmedabad',
-            area: a.area || '',
-            yearsOfExperience: a.yearsOfExperience?.toString() || '',
-            priceType: a.priceType || 'package',
-            startingPrice: a.startingPrice?.toString() || '',
-            styles: a.styles?.map((s: any) => s.style) || [],
-            services: serviceSlugs,
-          })
-        }
-      } catch {
-        router.push('/login')
-      } finally {
-        setLoading(false)
-      }
-    }
-    load()
-  }, [router])
 
   // Fetch Bookings
   const fetchBookings = async () => {
@@ -774,18 +720,6 @@ export default function DashboardPage() {
 
   const formatDate = (d: string) =>
     new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-
-  if (loading) {
-    return (
-      <section className={SECTION}>
-        <div className={CONTAINER}>
-          <div className="flex items-center justify-center py-20!">
-            <div className="animate-spin h-8! w-8! rounded-full border-2 border-brand border-t-transparent" />
-          </div>
-        </div>
-      </section>
-    )
-  }
 
   if (!user) return null
 
