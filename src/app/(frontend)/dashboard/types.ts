@@ -76,6 +76,8 @@ export interface ServiceMap {
   [slug: string]: number
 }
 
+export type DashboardTab = 'profile' | 'leads' | 'bookings' | 'availability' | 'analytics'
+
 export interface DashboardContextType {
   user: UserData | null
   artist: ArtistData | null

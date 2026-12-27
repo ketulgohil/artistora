@@ -7,7 +7,19 @@ import Image from 'next/image'
 import ArtistPlaceholder from '@/components/ArtistPlaceholder'
 import { prepareImageForUpload } from '@/lib/image-upload-helper'
 import { DashboardProvider, useDashboard } from './DashboardContext'
-import type { UserData, ArtistData, BookingItem, LeadItem, ServiceMap } from './types'
+import { DashboardHeader } from './components/DashboardHeader'
+import { KPIOverview } from './components/KPIOverview'
+import { ProfileCompletionWidget } from './components/ProfileCompletionWidget'
+import { DashboardTabs } from './components/DashboardTabs'
+import { formatDate } from './utils'
+import type {
+  UserData,
+  ArtistData,
+  BookingItem,
+  LeadItem,
+  ServiceMap,
+  DashboardTab,
+} from './types'
 
 const BarChart = lazy(() => import('recharts').then((m) => ({ default: m.BarChart })))
 const Bar = lazy(() => import('recharts').then((m) => ({ default: m.Bar })))
@@ -182,13 +194,8 @@ export default function DashboardPage() {
 }
 
 function DashboardContent() {
-  const router = useRouter()
   const { user, artist, setArtist, serviceMap } = useDashboard()
-  const [activeTab, setActiveTab] = useState<
-    'profile' | 'leads' | 'bookings' | 'availability' | 'analytics'
-  >('profile')
-
-  const [profileChecklistOpen, setProfileChecklistOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState<DashboardTab>('profile')
 
   // Profile Form state
   const [saving, setSaving] = useState(false)
@@ -718,9 +725,6 @@ function DashboardContent() {
     }
   }
 
-  const formatDate = (d: string) =>
-    new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-
   if (!user) return null
 
   if (user.role === 'artist' && !artist) {
@@ -769,419 +773,14 @@ function DashboardContent() {
   return (
     <section className={SECTION}>
       <div className={CONTAINER}>
-        {/* Header */}
-        <div className="mb-4! md:mb-8! flex flex-col gap-3! sm:flex-row sm:items-center sm:justify-between sm:gap-4!">
-          <div className="flex items-center justify-between gap-3! sm:block">
-            <div>
-              <div className="flex items-center gap-2!">
-                <span className="inline-flex items-center gap-1! rounded-full bg-brand/10 px-2.5! py-0.5! text-[11px] font-semibold text-brand">
-                  Artist Portal
-                </span>
-                {artist.verified && (
-                  <span className="inline-flex items-center gap-1! rounded-full bg-green/10 px-2! py-0.5! text-[11px] font-semibold text-green">
-                    <svg
-                      width="10"
-                      height="10"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="3"
-                    >
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                    Verified
-                  </span>
-                )}
-              </div>
-              <h1 className="mt-1! font-display text-xl! font-semibold text-ink sm:text-2xl! md:text-3xl!">
-                Welcome, {user.name}
-              </h1>
-              <p className="mt-0.5! hidden text-xs text-ink-soft sm:block sm:text-sm">
-                Manage your incoming booking requests, calendar availability, and profile
-              </p>
-            </div>
-
-            {/* Mobile-Only Action Cluster */}
-            <div className="flex items-center gap-1.5! sm:hidden">
-              <Link
-                href={`/artists/${artist.slug}`}
-                title="View Public Profile"
-                className="inline-flex h-9! w-9! cursor-pointer items-center justify-center rounded-full border border-brand/30 bg-white text-brand-deep shadow-xs transition-colors hover:bg-brand/10"
-              >
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                  <polyline points="15 3 21 3 21 9" />
-                  <line x1="10" y1="14" x2="21" y2="3" />
-                </svg>
-              </Link>
-              <Link
-                href="/subscription"
-                className="inline-flex h-9! cursor-pointer items-center justify-center rounded-full border border-brand/30 bg-brand/5 px-2.5! text-xs font-semibold text-brand-deep shadow-xs transition-colors hover:bg-brand/15"
-              >
-                Plans
-              </Link>
-              <button
-                onClick={async () => {
-                  await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
-                  router.push('/')
-                  router.refresh()
-                }}
-                title="Log Out"
-                className="inline-flex h-9! w-9! cursor-pointer items-center justify-center rounded-full border border-line bg-white text-ink-muted shadow-xs transition-colors hover:border-red-200 hover:text-red-600"
-              >
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          {/* Desktop Actions */}
-          <div className="hidden sm:flex sm:flex-row sm:items-center sm:gap-3!">
-            <Link
-              href={`/artists/${artist.slug}`}
-              className="inline-flex min-h-10! cursor-pointer items-center justify-center gap-2! rounded-full border border-brand/40 bg-transparent px-5! py-2.5! text-sm font-semibold text-brand-deep transition-colors duration-200 hover:border-brand hover:bg-brand/10"
-            >
-              View Public Profile
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
-              </svg>
-            </Link>
-            <Link
-              href="/subscription"
-              className="inline-flex min-h-10! cursor-pointer items-center justify-center gap-2! rounded-full border border-brand/40 bg-brand/5 px-5! py-2.5! text-sm font-semibold text-brand-deep transition-colors duration-200 hover:border-brand hover:bg-brand/10"
-            >
-              Plans &amp; Visibility
-            </Link>
-            <button
-              onClick={async () => {
-                await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
-                router.push('/')
-                router.refresh()
-              }}
-              className="inline-flex min-h-10! cursor-pointer items-center justify-center gap-2! rounded-full border border-line bg-white px-5! py-2.5! text-sm font-medium text-ink-soft transition-colors hover:border-red-300 hover:text-red-600"
-            >
-              Log Out
-            </button>
-          </div>
-        </div>
-
-        {/* High-Density 4-Column KPI Overview */}
-        <div className="mb-4! md:mb-6! grid grid-cols-4 gap-2! sm:gap-3! md:gap-4!">
-          {[
-            {
-              shortLabel: 'Requests',
-              fullLabel: 'Pending Requests',
-              value: bookings.filter(
-                (b) => b.status === 'artist_pending' || b.status === 'requested',
-              ).length,
-              color: 'text-brand',
-              bg: 'bg-brand/5',
-              border: 'border-brand/20',
-            },
-            {
-              shortLabel: 'Active',
-              fullLabel: 'Active Bookings',
-              value: bookings.filter((b) => b.status === 'confirmed' || b.status === 'in_progress')
-                .length,
-              color: 'text-green',
-              bg: 'bg-green/5',
-              border: 'border-green/20',
-            },
-            {
-              shortLabel: 'Leads',
-              fullLabel: 'New Leads',
-              value: leads.filter((l) => !l.myQuote).length,
-              color: 'text-amber-600',
-              bg: 'bg-amber-50',
-              border: 'border-amber-200',
-            },
-            {
-              shortLabel: 'Done',
-              fullLabel: 'Completed',
-              value: bookings.filter((b) => b.status === 'completed').length,
-              color: 'text-ink',
-              bg: 'bg-cream',
-              border: 'border-line',
-            },
-          ].map((stat) => (
-            <div
-              key={stat.shortLabel}
-              className={`flex flex-col justify-center rounded-xl border ${stat.border} ${stat.bg} p-2.5! text-center sm:rounded-2xl sm:p-4! sm:text-left`}
-            >
-              <p className="text-[11px] font-medium text-ink-muted sm:text-xs">
-                <span className="sm:hidden">{stat.shortLabel}</span>
-                <span className="hidden sm:inline">{stat.fullLabel}</span>
-              </p>
-              <p
-                className={`mt-0.5! font-display text-lg! font-semibold sm:mt-1! sm:text-2xl! ${stat.color}`}
-              >
-                {stat.value}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        {/* Profile Completion Widget (Collapsible for Maximum Density) */}
-        {(() => {
-          const checks = [
-            { label: 'Profile photo', done: !!artist.profilePhoto },
-            {
-              label: 'Display name',
-              done: !!artist.displayName && artist.displayName !== 'Profile coming soon',
-            },
-            {
-              label: 'Bio',
-              done:
-                !!artist.bio &&
-                artist.bio !== 'Profile coming soon' &&
-                (artist.bio?.length || 0) > 20,
-            },
-            { label: 'Phone number', done: !!artist.phone && artist.phone !== '0000000000' },
-            { label: 'WhatsApp number', done: !!artist.whatsappNumber },
-            { label: 'City', done: !!artist.city },
-            { label: 'Area / locality', done: !!artist.area },
-            { label: 'Years of exp.', done: !!artist.yearsOfExperience },
-            { label: 'Services offered', done: !!(artist.services && artist.services.length > 0) },
-            { label: 'Starting price', done: !!artist.startingPrice },
-            {
-              label: 'Portfolio images',
-              done: !!(artist.portfolioImages && artist.portfolioImages.length > 0),
-            },
-          ]
-          const completed = checks.filter((c) => c.done).length
-          const total = checks.length
-          const pct = Math.round((completed / total) * 100)
-          const isComplete = pct === 100
-
-          if (isComplete) return null
-
-          return (
-            <div className="mb-4! md:mb-6! rounded-xl sm:rounded-2xl border border-brand/20 bg-gradient-to-br from-white to-brand/5 p-3.5! sm:p-5! shadow-xs transition-all">
-              <div className="flex items-center justify-between gap-3!">
-                <div className="flex items-center gap-3!">
-                  <div className="relative h-10! w-10! shrink-0 sm:h-12! sm:w-12!">
-                    <svg className="h-10! w-10! -rotate-90 sm:h-12! sm:w-12!" viewBox="0 0 36 36">
-                      <circle
-                        cx="18"
-                        cy="18"
-                        r="16"
-                        fill="none"
-                        stroke="#f1d9dc"
-                        strokeWidth="3.5"
-                      />
-                      <circle
-                        cx="18"
-                        cy="18"
-                        r="16"
-                        fill="none"
-                        stroke="#ec6783"
-                        strokeWidth="3.5"
-                        strokeDasharray={`${pct} ${100 - pct}`}
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    <span className="absolute inset-0 flex items-center justify-center text-[10px] sm:text-xs font-bold text-brand">
-                      {pct}%
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="font-display text-sm! font-semibold text-ink sm:text-base!">
-                      Profile Completion
-                    </h3>
-                    <p className="text-[11px] sm:text-xs text-ink-soft">
-                      {completed}/{total} completed —{' '}
-                      <span className="text-brand font-medium">Add details to rank higher</span>
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2!">
-                  <button
-                    onClick={() => setActiveTab('profile')}
-                    type="button"
-                    className="hidden sm:inline-flex rounded-full bg-brand px-3.5! py-1.5! text-xs font-semibold text-white shadow-xs hover:bg-brand-dark cursor-pointer"
-                  >
-                    Edit Profile
-                  </button>
-                  <button
-                    onClick={() => setProfileChecklistOpen(!profileChecklistOpen)}
-                    type="button"
-                    className="inline-flex items-center gap-1! rounded-lg border border-line bg-white px-2.5! py-1.5! text-xs font-medium text-ink-soft hover:bg-cream/60 cursor-pointer"
-                  >
-                    <span>{profileChecklistOpen ? 'Hide' : 'Checklist'}</span>
-                    <svg
-                      width="12"
-                      height="12"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      className={`transition-transform duration-200 ${profileChecklistOpen ? 'rotate-180' : ''}`}
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              {profileChecklistOpen && (
-                <div className="mt-3.5! border-t border-brand/15 pt-3! sm:mt-4! sm:pt-4!">
-                  <div className="grid grid-cols-2 gap-x-3! gap-y-1.5! sm:grid-cols-3 lg:grid-cols-4 sm:gap-x-6! sm:gap-y-2!">
-                    {checks.map((check) => (
-                      <button
-                        key={check.label}
-                        onClick={() => setActiveTab('profile')}
-                        type="button"
-                        className="flex items-center gap-2! rounded-md px-2! py-1.5! text-left text-xs sm:text-sm transition-colors hover:bg-brand/10 cursor-pointer"
-                      >
-                        {check.done ? (
-                          <span className="flex h-4! w-4! sm:h-5! sm:w-5! shrink-0 items-center justify-center rounded-full bg-green/10 text-green">
-                            <svg
-                              width="10"
-                              height="10"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="3"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M20 6 9 17l-5-5" />
-                            </svg>
-                          </span>
-                        ) : (
-                          <span className="flex h-4! w-4! sm:h-5! sm:w-5! shrink-0 items-center justify-center rounded-full border border-line text-ink-muted">
-                            <span className="h-1.5! w-1.5! rounded-full bg-ink-muted/40" />
-                          </span>
-                        )}
-                        <span
-                          className={
-                            check.done
-                              ? 'text-ink-soft/70 line-through decoration-ink-muted/40'
-                              : 'text-ink font-medium'
-                          }
-                        >
-                          {check.label}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )
-        })()}
-
-        {/* Navigation Tabs (Mobile-Scrollable High-Density Strip) */}
-        <div className="mb-5! md:mb-8! flex snap-x snap-mandatory gap-1.5! sm:gap-2! overflow-x-auto border-b border-line pb-3! sm:pb-4! [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <button
-            onClick={() => setActiveTab('profile')}
-            className={`flex shrink-0 snap-start items-center gap-1.5! sm:gap-2! rounded-full px-3.5! py-2! sm:px-5! sm:py-2.5! text-xs! sm:text-sm! font-semibold transition-all cursor-pointer ${
-              activeTab === 'profile'
-                ? 'bg-brand text-white shadow-xs'
-                : 'bg-white text-ink-soft hover:bg-cream/70 border border-line/60'
-            }`}
-          >
-            <span>Profile</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('leads')}
-            className={`flex shrink-0 snap-start items-center gap-1.5! sm:gap-2! rounded-full px-3.5! py-2! sm:px-5! sm:py-2.5! text-xs! sm:text-sm! font-semibold transition-all cursor-pointer ${
-              activeTab === 'leads'
-                ? 'bg-brand text-white shadow-xs'
-                : 'bg-white text-ink-soft hover:bg-cream/70 border border-line/60'
-            }`}
-          >
-            <span>Leads &amp; Quotes</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('bookings')}
-            className={`relative flex shrink-0 snap-start items-center gap-1.5! sm:gap-2! rounded-full px-3.5! py-2! sm:px-5! sm:py-2.5! text-xs! sm:text-sm! font-semibold transition-all cursor-pointer ${
-              activeTab === 'bookings'
-                ? 'bg-brand text-white shadow-xs'
-                : 'bg-white text-ink-soft hover:bg-cream/70 border border-line/60'
-            }`}
-          >
-            <span>Bookings</span>
-            {pendingBookingsCount > 0 && (
-              <span
-                className={`rounded-full px-1.5! py-0.2! sm:px-2! sm:py-0.5! text-[10px] sm:text-xs font-bold ${
-                  activeTab === 'bookings' ? 'bg-white text-brand' : 'bg-brand text-white'
-                }`}
-              >
-                {pendingBookingsCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveTab('availability')}
-            className={`flex shrink-0 snap-start items-center gap-1.5! sm:gap-2! rounded-full px-3.5! py-2! sm:px-5! sm:py-2.5! text-xs! sm:text-sm! font-semibold transition-all cursor-pointer ${
-              activeTab === 'availability'
-                ? 'bg-brand text-white shadow-xs'
-                : 'bg-white text-ink-soft hover:bg-cream/70 border border-line/60'
-            }`}
-          >
-            <span>Calendar</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('analytics')}
-            className={`flex shrink-0 snap-start items-center gap-1.5! sm:gap-2! rounded-full px-3.5! py-2! sm:px-5! sm:py-2.5! text-xs! sm:text-sm! font-semibold transition-all cursor-pointer ${
-              activeTab === 'analytics'
-                ? 'bg-brand text-white shadow-xs'
-                : 'bg-white text-ink-soft hover:bg-cream/70 border border-line/60'
-            }`}
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 3v18h18" />
-              <path d="m19 9-5 5-4-4-3 3" />
-            </svg>
-            <span>Analytics</span>
-          </button>
-        </div>
+        <DashboardHeader user={user} artist={artist} />
+        <KPIOverview bookings={bookings} leads={leads} />
+        <ProfileCompletionWidget artist={artist} onEditProfile={() => setActiveTab('profile')} />
+        <DashboardTabs
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          pendingBookingsCount={pendingBookingsCount}
+        />
 
         {/* Global Error Notice */}
         {error && (
