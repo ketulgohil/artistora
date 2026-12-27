@@ -1,30 +1,8 @@
 import type { MetadataRoute } from 'next'
 import { getPayloadClient, isArtistIndexable } from '@/lib/payload'
+import { areaSlugs } from '@/lib/areas'
 
 const BASE_URL = 'https://www.artistora.com'
-
-const areaSlugs = [
-  'satellite',
-  'vastrapur',
-  'bopal',
-  'prahlad-nagar',
-  'thaltej',
-  'gota',
-  'south-bopal',
-  'science-city',
-  'shela',
-  'nikol',
-  'vastral',
-  'maninagar',
-  'naroda',
-  'chandkheda',
-  'motera',
-  'sola',
-  'ghodasar',
-  'isanpur',
-  'memco',
-  'daskroi',
-]
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const payload = await getPayloadClient()

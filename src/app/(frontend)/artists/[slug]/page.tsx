@@ -10,7 +10,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { notFound } from 'next/navigation'
-import { getArtistBySlug, mediaUrl, getPayloadClient } from '@/lib/payload'
+import { getArtistBySlug, mediaUrl, getPayloadClient, isArtistIndexable } from '@/lib/payload'
 import { withDefaultSeo } from '@/lib/seo'
 import SectionHeading from '@/components/SectionHeading'
 import ArtistPlaceholder from '@/components/ArtistPlaceholder'
@@ -44,6 +44,7 @@ export async function generateMetadata({
   return withDefaultSeo({
     title,
     description,
+    ...(isArtistIndexable(artist) ? {} : { robots: { index: false, follow: true } }),
     alternates: {
       canonical: `https://www.artistora.com/artists/${slug}`,
     },
